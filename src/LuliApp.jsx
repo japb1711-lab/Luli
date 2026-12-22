@@ -800,6 +800,27 @@ const WORLD_EXERCISES = {
 
 export default function App() {
   const [state, setState] = useState(() => {
+      const [usuarioPadre, setUsuarioPadre] = useState(null);
+  const [cargandoAuth, setCargandoAuth] = useState(true);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [errorLogin, setErrorLogin] = useState('');
+
+  useEffect(() => {
+    const unsubAuth = observarSesion((user) => {
+      setUsuarioPadre(user);
+      setCargandoAuth(false);
+    });
+    return () => unsubAuth();
+  }, []);
+
+  useEffect(() => {
+    if (!usuarioPadre) return;
+    const unsubDb = escucharEstadoFamilia((datosNube) => {
+      setState((prev) => ({ ...prev, ...datosNube }));
+    });
+    return () => unsubDb();
+  }, [usuarioPadre]);
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
@@ -865,7 +886,11 @@ export default function App() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {}
   }, [state]);
-
+  useEffect(() => {
+    if (!usuarioPadre) return;
+    guardarEstadoFamilia(state);
+  }, [state, usuarioPadre]);
+  
   // Cargar Google Fonts Fredoka y Nunito + reglas @media print y animaciones
   useEffect(() => {
     const link = document.createElement('link');
@@ -1171,6 +1196,60 @@ export default function App() {
   // 8. PANTALLA DE ONBOARDING INICIAL
   // ============================================================================
 
+    if (cargandoAuth) {
+    return (
+      <div className="min-h-screen bg-[#FFF9F2] flex items-center justify-center p-6 font-bold text-[#9C6639]">
+        Cargando Luli...
+      </div>
+    );
+  }
+
+  if (!usuarioPadre) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#FFF9F2] p-6" style={{ fontFamily: 'Nunito, sans-serif' }}>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              setErrorLogin('');
+              await iniciarSesionPadre(email, password);
+            } catch {
+              setErrorLogin('Correo o contraseña incorrectos');
+            }
+          }}
+          className="w-full max-w-sm bg-white p-6 rounded-3xl shadow-md space-y-4 border-4 border-[#FFE8D6]"
+        >
+          <h2 className="text-xl font-bold text-center text-[#9C6639]">Acceso para Papá y Mamá</h2>
+          <p className="text-sm text-center text-[#6B5E75]">
+            Solo se pide una vez en este celular.
+          </p>
+          <input
+            type="email"
+            placeholder="Correo"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full p-3 border-2 border-[#E0F2FE] rounded-2xl"
+            required
+          />
+          <input
+            type="password"
+            placeholder="Contraseña"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="w-full p-3 border-2 border-[#E0F2FE] rounded-2xl"
+            required
+          />
+          {errorLogin && <p className="text-sm text-rose-500 text-center font-bold">{errorLogin}</p>}
+          <button
+            type="submit"
+            className="w-full py-3 rounded-2xl bg-[#4ADE80] text-white font-bold shadow-md"
+          >
+            Entrar y guardar sesión
+          </button>
+        </form>
+      </div>
+    );
+  }
   if (!state.onboarded) {
     return (
       <div className="min-h-screen bg-[#FFF9F2] text-[#3B3142] flex flex-col items-center justify-center p-4" style={{ fontFamily: 'Nunito, sans-serif' }}>
