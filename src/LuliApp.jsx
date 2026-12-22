@@ -1,3 +1,10 @@
+import {
+  observarSesion,
+  iniciarSesionPadre,
+  cerrarSesionPadre,
+  guardarEstadoFamilia,
+  escucharEstadoFamilia
+} from './firebase';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Lock, Volume2, VolumeX, Star, Award, BookOpen, Home, Sparkles,
