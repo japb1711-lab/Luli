@@ -1220,10 +1220,11 @@ export default function App() {
             e.preventDefault();
             try {
               setErrorLogin('');
-              await iniciarSesionPadre(email, password);
-           } catch (err) {
-             setErrorLogin(`Error: ${err.code || err.message}`);
-           }
+              const { error } = await iniciarSesionPadre(email, password);
+              if (error) throw error;
+            } catch (err) {
+              setErrorLogin(`Error: ${err.code || err.message}`);
+            }
           }}
           className="w-full max-w-sm bg-white p-6 rounded-3xl shadow-md space-y-4 border-4 border-[#FFE8D6]"
         >
