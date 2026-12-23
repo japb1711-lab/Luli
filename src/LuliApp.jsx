@@ -799,12 +799,22 @@ const WORLD_EXERCISES = {
 // ============================================================================
 
 export default function App() {
-  const [state, setState] = useState(() => {
-      const [usuarioPadre, setUsuarioPadre] = useState(null);
+  const [usuarioPadre, setUsuarioPadre] = useState(null);
   const [cargandoAuth, setCargandoAuth] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorLogin, setErrorLogin] = useState('');
+
+  const [state, setState] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return { ...DEFAULT_STATE, ...parsed };
+      }
+    } catch (e) {}
+    return DEFAULT_STATE;
+  });
 
   useEffect(() => {
     const unsubAuth = observarSesion((user) => {
@@ -821,15 +831,6 @@ export default function App() {
     });
     return () => unsubDb();
   }, [usuarioPadre]);
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        return { ...DEFAULT_STATE, ...parsed };
-      }
-    } catch (e) {}
-    return DEFAULT_STATE;
-  });
 
   const [view, setView] = useState('home'); // 'home' | 'diagnostic' | 'world' | 'room' | 'missions' | 'goodbye' | 'parent_login' | 'parent_panel' | 'print_view' | 'break'
   const [activeWorldId, setActiveWorldId] = useState(null);
