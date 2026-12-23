@@ -16,12 +16,13 @@ import {
 } from 'firebase/firestore';
 
 const firebaseConfig = {
-  apiKey: 'TU_API_KEY',
-  authDomain: 'TU_PROYECTO.firebaseapp.com',
-  projectId: 'TU_PROYECTO',
-  storageBucket: 'TU_PROYECTO.firebasestorage.app',
-  messagingSenderId: 'TU_SENDER_ID',
-  appId: 'TU_APP_ID'
+  apiKey: "AIzaSyBUr2walWdf0NPuQKzV_utBqa2iBMku8GQ",
+  authDomain: "luli-aventura-leer.firebaseapp.com",
+  projectId: "luli-aventura-leer",
+  storageBucket: "luli-aventura-leer.firebasestorage.app",
+  messagingSenderId: "785783799065",
+  appId: "1:785783799065:web:8aff6da17908b240501988",
+  measurementId: "G-H486SEG2L8"
 };
 
 const app = initializeApp(firebaseConfig);
