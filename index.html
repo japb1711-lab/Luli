@@ -1469,6 +1469,17 @@
       if (!merged.todayUsage || merged.todayUsage.date !== todayISO()) {
         merged.todayUsage = { date: todayISO(), seconds: 0, sessionsCount: 0 };
       }
+      // Reparar datos guardados incompletos de versiones anteriores
+      const emptySkills = createEmptySkills();
+      Object.keys(emptySkills).forEach(id => {
+        const sk = { ...emptySkills[id], ...(merged.skills[id] || {}) };
+        if (!Array.isArray(sk.attempts)) sk.attempts = [];
+        if (!sk.errorCounts) sk.errorCounts = {};
+        merged.skills[id] = sk;
+      });
+      Object.values(merged.diagnostic.areas).forEach(a => { if (!Array.isArray(a.results)) a.results = []; });
+      ['medals', 'booksCollected', 'roomPlaced'].forEach(k => { if (!Array.isArray(merged.gamification[k])) merged.gamification[k] = []; });
+      ['sessions', 'missions', 'voiceLog'].forEach(k => { if (!Array.isArray(merged[k])) merged[k] = []; });
       return merged;
     } catch (e) {
       return createDefaultState();
@@ -2661,6 +2672,7 @@ END $$;`;
             LULI
           </h1>
           <p style="font-size:1.12rem;color:#7B675C;margin:0 0 8px;font-weight:600;">Mi Aventura de Leer</p>
+          <p class="muted" style="font-size:0.75rem;margin:0;">Versión 23-12</p>
         </div>
 
         <div style="margin:6px auto 4px;">
@@ -3206,14 +3218,15 @@ END $$;`;
     const independent = !diagCtx.assisted;
     diagCtx.answered = true;
 
-    const areaObj = state.diagnostic.areas[item.area];
-    if (areaObj) areaObj.results.push({ correct, independent, ts: new Date().toISOString(), choice: val, expected: item.ans });
-    recordSkillAttempt(item.skillId, 'diagnostic', correct, independent, correct ? null : 'diag_' + val);
-
-    playSFX(correct ? 'ok' : 'gentle');
+    safely(() => {
+      const areaObj = state.diagnostic.areas[item.area];
+      if (areaObj) areaObj.results.push({ correct, independent, ts: new Date().toISOString(), choice: val, expected: item.ans });
+      recordSkillAttempt(item.skillId, 'diagnostic', correct, independent, correct ? null : 'diag_' + val);
+    });
+    safely(() => playSFX(correct ? 'ok' : 'gentle'));
     diagCtx.expr = correct ? 'celebrate' : 'encourage';
     diagCtx.feedback = correct ? '¡Genial, me ayudaste muchísimo!' : '¡Gracias por intentar! Sigamos con la siguiente.';
-    render();
+    safely(render);
 
     // Capturamos los índices ANTES de renderizar y avanzamos desde el mismo ítem.
     window.setTimeout(() => {
@@ -3890,6 +3903,11 @@ END $$;`;
     }
   }
 
+  // Ejecuta una tarea secundaria sin bloquear el juego si falla
+  function safely(fn) {
+    try { fn(); } catch (e) { console.error(e); showToast('Aviso técnico: ' + e.message); }
+  }
+
   function submitChoice(val, btnEl) {
     if (!activityCtx || activityCtx.answered) return false;
     const answeredActivity = activityCtx;
@@ -3898,11 +3916,11 @@ END $$;`;
     if (correct) {
       answeredActivity.answered = true;
       if (btnEl) btnEl.classList.add('correct');
-      playSFX('ok');
+      safely(() => playSFX('ok'));
       answeredActivity.expr = 'celebrate';
       answeredActivity.feedback = sampleOne(['¡Excelente trabajo!', '¡Lo lograste, qué alegría!', '¡Súper! Luli está muy feliz.', '¡Muy bien pensado!']);
-      recordSkillAttempt(answeredActivity.skillId, answeredActivity.type, true, !answeredActivity.assisted);
-      render();
+      safely(() => recordSkillAttempt(answeredActivity.skillId, answeredActivity.type, true, !answeredActivity.assisted));
+      safely(render);
       // El avance se ejecuta aunque el DOM de la respuesta haya sido reemplazado por render().
       window.setTimeout(() => {
         if (activityCtx !== answeredActivity || !answeredActivity.answered) return;
