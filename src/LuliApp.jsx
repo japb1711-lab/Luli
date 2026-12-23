@@ -252,23 +252,26 @@ const useAudioEngine = (customPhonemeAudio = {}) => {
   const [muted, setMuted] = useState(false);
   const audioCtxRef = useRef(null);
 
-  const getCtx = () => {
+  const getCtx = useCallback(async () => {
     if (!audioCtxRef.current) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (Ctx) audioCtxRef.current = new Ctx();
     }
-    if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
-      audioCtxRef.current.resume().catch(() => {});
+    const ctx = audioCtxRef.current;
+    if (!ctx) return null;
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
     }
-    return audioCtxRef.current;
-  };
+    return ctx;
+  }, []);
 
-  const playTone = useCallback((type = 'correct') => {
+  const playTone = useCallback(async (type = 'correct') => {
     if (muted) return;
     try {
-      const ctx = getCtx();
+      const ctx = await getCtx();
       if (!ctx) return;
-      const now = ctx.currentTime;
+      const now = ctx.currentTime + 0.02;
+
       if (type === 'correct') {
         [523.25, 659.25, 783.99].forEach((freq, i) => {
           const osc = ctx.createOscillator();
@@ -276,7 +279,7 @@ const useAudioEngine = (customPhonemeAudio = {}) => {
           osc.type = 'sine';
           osc.frequency.setValueAtTime(freq, now + i * 0.08);
           gain.gain.setValueAtTime(0.001, now + i * 0.08);
-          gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.08 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.08 + 0.02);
           gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.35);
           osc.connect(gain);
           gain.connect(ctx.destination);
@@ -289,7 +292,7 @@ const useAudioEngine = (customPhonemeAudio = {}) => {
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(280, now);
         osc.frequency.linearRampToValueAtTime(240, now + 0.18);
-        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.setValueAtTime(0.12, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
         osc.connect(gain);
         gain.connect(ctx.destination);
@@ -300,24 +303,24 @@ const useAudioEngine = (customPhonemeAudio = {}) => {
         const gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(440, now);
-        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.setValueAtTime(0.1, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now);
         osc.stop(now + 0.1);
       } else if (type === 'rain') {
-        const bufferSize = ctx.sampleRate * 0.9;
+        const bufferSize = Math.floor(ctx.sampleRate * 0.9);
         const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
         const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.15;
+        for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.35;
         const src = ctx.createBufferSource();
         src.buffer = buffer;
         const filter = ctx.createBiquadFilter();
         filter.type = 'bandpass';
         filter.frequency.value = 1200;
         const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.setValueAtTime(0.35, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
         src.connect(filter);
         filter.connect(gain);
@@ -328,7 +331,7 @@ const useAudioEngine = (customPhonemeAudio = {}) => {
         const gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(880, now);
-        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.setValueAtTime(0.25, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
         osc.connect(gain);
         gain.connect(ctx.destination);
@@ -340,34 +343,36 @@ const useAudioEngine = (customPhonemeAudio = {}) => {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(140, now);
         osc.frequency.exponentialRampToValueAtTime(55, now + 0.25);
-        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.setValueAtTime(0.4, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now);
         osc.stop(now + 0.32);
       } else if (type === 'wind') {
-        const bufferSize = ctx.sampleRate * 1.0;
+        const bufferSize = Math.floor(ctx.sampleRate * 1.0);
         const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
         const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.12;
+        for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.3;
         const src = ctx.createBufferSource();
         src.buffer = buffer;
         const filter = ctx.createBiquadFilter();
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(300, now);
-        filter.frequency.linearRampToValueAtTime(750, now + 0.5);
-        filter.frequency.linearRampToValueAtTime(280, now + 1.0);
+        filter.frequency.setValueAtTime(350, now);
+        filter.frequency.linearRampToValueAtTime(850, now + 0.5);
+        filter.frequency.linearRampToValueAtTime(300, now + 1.0);
         const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.setValueAtTime(0.35, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
         src.connect(filter);
         filter.connect(gain);
         gain.connect(ctx.destination);
         src.start(now);
       }
-    } catch (e) {}
-  }, [muted]);
+    } catch (e) {
+      console.error('Error en playTone:', e);
+    }
+  }, [muted, getCtx]);
 
   const speak = useCallback((text, rate = 0.88) => {
     if (muted || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -386,7 +391,9 @@ const useAudioEngine = (customPhonemeAudio = {}) => {
       utter.rate = rate;
       utter.pitch = 1.1;
       window.speechSynthesis.speak(utter);
-    } catch (e) {}
+    } catch (e) {
+      console.error('Error en speak:', e);
+    }
   }, [muted]);
 
   const speakPhoneme = useCallback((key, mode = 'sound') => {
@@ -394,7 +401,7 @@ const useAudioEngine = (customPhonemeAudio = {}) => {
     const k = key.toLowerCase();
     if (mode === 'sound' && customPhonemeAudio[k]) {
       const audio = new Audio(customPhonemeAudio[k]);
-      audio.play().catch(() => {});
+      audio.play().catch((e) => console.error('Error en audio custom:', e));
       return;
     }
     const info = PHONEME_DATA[k];
