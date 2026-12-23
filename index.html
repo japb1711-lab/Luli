@@ -2574,7 +2574,8 @@ END $$;`;
       <header class="top-bar">
         <div class="row" style="gap:6px;">
           ${showBack ? `<button class="icon-btn" aria-label="Volver" onclick="${backAction}">←</button>` : ''}
-          ${title ? `<span style="font-weight:700;font-size:1rem;">${esc(title)}</span>` : `<span id="hud-timer-pill" class="hud-pill ${tCls}">⏱ ${formatMMSS(rem)}</span>`}
+          ${title ? `<span style="font-weight:700;font-size:1rem;">${esc(title)}</span>` : ''}
+          <span id="hud-timer-pill" class="hud-pill ${tCls}" aria-live="polite" title="Tiempo de actividad restante">⏱ ${formatMMSS(rem)}</span>
         </div>
         <div class="row" style="gap:6px;">
           <span class="hud-pill stars">⭐ ${state.gamification.stars}</span>
@@ -3210,9 +3211,14 @@ END $$;`;
     diagCtx.feedback = correct ? '¡Genial, me ayudaste muchísimo!' : '¡Gracias por intentar! Sigamos con la siguiente.';
     render();
 
+    // Avance controlado desde el contexto vigente: evita quedarse en la pregunta
+    // si el renderizado vuelve a pintar la pantalla durante la animación.
+    const answeredSessionIdx = diagCtx.sessionIdx;
+    const answeredItemIdx = diagCtx.itemIdx;
     setTimeout(() => {
-      if (!diagCtx) return;
-      if (diagCtx.itemIdx + 1 < sess.items.length) {
+      if (!diagCtx || diagCtx.sessionIdx !== answeredSessionIdx || diagCtx.itemIdx !== answeredItemIdx) return;
+      const activeSession = DIAG_SESSIONS[diagCtx.sessionIdx];
+      if (diagCtx.itemIdx < activeSession.items.length - 1) {
         diagCtx.itemIdx += 1;
         diagCtx.answered = false;
         diagCtx.assisted = false;
@@ -3223,7 +3229,7 @@ END $$;`;
       } else {
         finishDiagSession(diagCtx.sessionIdx);
       }
-    }, 950);
+    }, 650);
   }
 
   function finishDiagSession(sIdx) {
@@ -3894,7 +3900,11 @@ END $$;`;
       activityCtx.feedback = sampleOne(['¡Excelente trabajo!', '¡Lo lograste, qué alegría!', '¡Súper! Luli está muy feliz.', '¡Muy bien pensado!']);
       recordSkillAttempt(activityCtx.skillId, activityCtx.type, true, !activityCtx.assisted);
       render();
-      setTimeout(advanceRoundOrFinish, 950);
+      const answeredActivity = activityCtx;
+      setTimeout(() => {
+        if (activityCtx !== answeredActivity || !activityCtx.answered) return;
+        advanceRoundOrFinish();
+      }, 650);
     } else {
       if (btnEl) btnEl.classList.add('gentle-try');
       handleWrongAttempt('choice_' + val);
