@@ -1477,6 +1477,7 @@
         if (!sk.errorCounts) sk.errorCounts = {};
         merged.skills[id] = sk;
       });
+      Object.keys(merged.skills).forEach(id => { if (!emptySkills[id]) delete merged.skills[id]; });
       Object.values(merged.diagnostic.areas).forEach(a => { if (!Array.isArray(a.results)) a.results = []; });
       ['medals', 'booksCollected', 'roomPlaced'].forEach(k => { if (!Array.isArray(merged.gamification[k])) merged.gamification[k] = []; });
       ['sessions', 'missions', 'voiceLog'].forEach(k => { if (!Array.isArray(merged[k])) merged[k] = []; });
@@ -1895,6 +1896,7 @@
    * 5. MOTOR DE APRENDIZAJE ADAPTATIVO, SESIONES Y CONTROL DEL TIEMPO
    * ========================================================================= */
   function recordSkillAttempt(skillId, activityType, correct, independent = true, errorType = null) {
+    repairSkills();
     const sk = state.skills[skillId];
     if (!sk) return;
     const sessId = currentSession ? currentSession.id : 'diag_' + todayISO();
@@ -1981,7 +1983,20 @@
     return getStageProgress(worldId - 1).pct >= 55;
   }
 
+  function repairSkills() {
+    const empty = createEmptySkills();
+    const fixed = {};
+    Object.keys(empty).forEach(id => {
+      const sk = { ...empty[id], ...((state.skills || {})[id] || {}) };
+      if (!Array.isArray(sk.attempts)) sk.attempts = [];
+      if (!sk.errorCounts) sk.errorCounts = {};
+      fixed[id] = sk;
+    });
+    state.skills = fixed;
+  }
+
   function checkMedals() {
+    repairSkills();
     const earned = new Set(state.gamification.medals);
     const give = (id, msg) => {
       if (!earned.has(id)) {
@@ -2243,6 +2258,7 @@
     if (row.skills_json && Object.keys(row.skills_json).length) state.skills = { ...state.skills, ...row.skills_json };
     if (row.gamification_json && Object.keys(row.gamification_json).length) state.gamification = { ...state.gamification, ...row.gamification_json };
     if (Array.isArray(row.missions_json) && row.missions_json.length) state.missions = row.missions_json;
+    repairSkills();
     saveState(true);
     if (view === 'parent' || view === 'home') render();
   }
@@ -2672,7 +2688,7 @@ END $$;`;
             LULI
           </h1>
           <p style="font-size:1.12rem;color:#7B675C;margin:0 0 8px;font-weight:600;">Mi Aventura de Leer</p>
-          <p class="muted" style="font-size:0.75rem;margin:0;">Versión 23-12</p>
+          <p class="muted" style="font-size:0.75rem;margin:0;">Versión 23-12 b</p>
         </div>
 
         <div style="margin:6px auto 4px;">
@@ -2695,6 +2711,8 @@ END $$;`;
               🔒 Panel de Papá (${esc(state.profile.papaName)}) y Mamá (${esc(state.profile.mamaName)})
             </button>`}
         </div>
+
+        <button class="btn btn-soft btn-sm" style="margin-top:12px;" onclick="window.Luli.confirmRestart()">🔄 Empezar desde el inicio</button>
 
         <p class="muted" style="font-size:0.78rem;margin-top:16px;">
           Sesiones saludables de ${state.settings.maxDailyMinutes} min · Sin anuncios · Sin compras · Privacidad infantil
@@ -4906,6 +4924,42 @@ END $$;`;
     reader.readAsText(file);
   }
 
+  function confirmRestart() {
+    openModal(`
+      <div class="center">
+        <h3>¿Empezar desde el inicio?</h3>
+        <p class="muted">Se borran avances, estrellas, medallas y el tiempo de hoy. Se conservan los nombres y ajustes. Solo Papá o Mamá: escribe el PIN.</p>
+        <input id="restart-pin" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN" placeholder="PIN" style="font-size:1.4rem;text-align:center;width:140px;padding:8px;border-radius:12px;border:2px solid #E4D5C8;">
+        <div class="row" style="justify-content:center;margin-top:12px;gap:8px;">
+          <button class="btn btn-soft btn-sm" onclick="window.Luli.closeModal()">Cancelar</button>
+          <button class="btn btn-coral btn-sm" onclick="window.Luli.restartProgress()">Sí, reiniciar</button>
+        </div>
+      </div>
+    `);
+  }
+
+  function restartProgress() {
+    const input = document.getElementById('restart-pin');
+    if (!input || input.value !== String(state.settings.pin)) {
+      showToast('PIN incorrecto.');
+      return;
+    }
+    const fresh = createDefaultState();
+    fresh.profile = state.profile;
+    fresh.settings = state.settings;
+    fresh.setupCompleted = true;
+    clearInterval(sessionTimerInt);
+    currentSession = null;
+    activityCtx = diagCtx = storyCtx = null;
+    localStorage.removeItem(SYNC_QUEUE_KEY);
+    state = fresh;
+    saveState();
+    closeModal();
+    view = 'welcome';
+    render();
+    showToast('¡Listo! Todo empieza desde cero.');
+  }
+
   function confirmDeleteAll() {
     openModal(`
       <div class="center">
@@ -5061,7 +5115,7 @@ END $$;`;
     setParentTab, exitParentPanel, lockParentPanel, reviewVoice, newMissionNow,
     toggleAllowedDay, saveParentSettings, resetTodayTimer, resetDiagnostic,
     saveSupaConfig, supaSignUp, supaSignIn, supaCreateFamily, supaJoinFamily, supaSignOut,
-    manualSync, openSqlModal, copySql, exportBackup, importBackup, confirmDeleteAll, deleteAllNow,
+    manualSync, openSqlModal, copySql, exportBackup, importBackup, confirmRestart, restartProgress, confirmDeleteAll, deleteAllNow,
     runSelfTests, printTracingSheet, printSyllableCutouts, printMissionSheet, printDiploma, printWeeklyReport
   };
 
