@@ -1214,9 +1214,9 @@ export default function App() {
             try {
               setErrorLogin('');
               await iniciarSesionPadre(email, password);
-            } catch {
-              setErrorLogin('Correo o contraseña incorrectos');
-            }
+           } catch (err) {
+             setErrorLogin(`Error: ${err.code || err.message}`);
+           }
           }}
           className="w-full max-w-sm bg-white p-6 rounded-3xl shadow-md space-y-4 border-4 border-[#FFE8D6]"
         >
