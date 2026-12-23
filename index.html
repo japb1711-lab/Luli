@@ -3173,12 +3173,12 @@ END $$;`;
         <div class="options-grid ${item.opts.length === 3 ? 'cols-3' : ''}">
           ${item.opts.map(opt => {
             if (item.kind === 'picChoice') {
-              return `<button class="choice-card" onclick="window.Luli.answerDiag('${esc(opt.lbl)}')">
+              return `<button class="choice-card" onclick="window.Luli.answerDiag('${esc(opt.lbl)}'); return false;">
                 <div class="pic">${opt.ico}</div>
                 <div class="sub">${esc(opt.lbl)}</div>
               </button>`;
             }
-            return `<button class="choice-card read-font" style="font-size:1.8rem;" onclick="window.Luli.answerDiag('${esc(opt)}')">${esc(opt)}</button>`;
+            return `<button class="choice-card read-font" style="font-size:1.8rem;" onclick="window.Luli.answerDiag('${esc(opt)}'); return false;">${esc(opt)}</button>`;
           }).join('')}
         </div>
         ${diagCtx.assisted ? `<p class="center muted" style="font-size:0.8rem;">Marcado como respuesta <strong>con ayuda</strong>.</p>` : ''}
@@ -3193,17 +3193,21 @@ END $$;`;
   }
 
   function answerDiag(val) {
-    if (!diagCtx || diagCtx.answered) return;
-    const sess = DIAG_SESSIONS[diagCtx.sessionIdx];
-    const item = sess.items[diagCtx.itemIdx];
-    const correct = val === item.ans;
+    if (!diagCtx || diagCtx.answered) return false;
+    const answeredSessionIdx = diagCtx.sessionIdx;
+    const answeredItemIdx = diagCtx.itemIdx;
+    const sess = DIAG_SESSIONS[answeredSessionIdx];
+    const item = sess && sess.items[answeredItemIdx];
+    if (!item) return false;
+
+    // Normalizar el valor evita diferencias de tipo/espacios en botones táctiles.
+    const normalize = v => String(v == null ? '' : v).trim().toLocaleLowerCase('es');
+    const correct = normalize(val) === normalize(item.ans);
     const independent = !diagCtx.assisted;
     diagCtx.answered = true;
 
     const areaObj = state.diagnostic.areas[item.area];
-    if (areaObj) {
-      areaObj.results.push({ correct, independent, ts: new Date().toISOString(), choice: val, expected: item.ans });
-    }
+    if (areaObj) areaObj.results.push({ correct, independent, ts: new Date().toISOString(), choice: val, expected: item.ans });
     recordSkillAttempt(item.skillId, 'diagnostic', correct, independent, correct ? null : 'diag_' + val);
 
     playSFX(correct ? 'ok' : 'gentle');
@@ -3211,15 +3215,11 @@ END $$;`;
     diagCtx.feedback = correct ? '¡Genial, me ayudaste muchísimo!' : '¡Gracias por intentar! Sigamos con la siguiente.';
     render();
 
-    // Avance controlado desde el contexto vigente: evita quedarse en la pregunta
-    // si el renderizado vuelve a pintar la pantalla durante la animación.
-    const answeredSessionIdx = diagCtx.sessionIdx;
-    const answeredItemIdx = diagCtx.itemIdx;
-    setTimeout(() => {
+    // Capturamos los índices ANTES de renderizar y avanzamos desde el mismo ítem.
+    window.setTimeout(() => {
       if (!diagCtx || diagCtx.sessionIdx !== answeredSessionIdx || diagCtx.itemIdx !== answeredItemIdx) return;
-      const activeSession = DIAG_SESSIONS[diagCtx.sessionIdx];
-      if (diagCtx.itemIdx < activeSession.items.length - 1) {
-        diagCtx.itemIdx += 1;
+      if (answeredItemIdx < sess.items.length - 1) {
+        diagCtx.itemIdx = answeredItemIdx + 1;
         diagCtx.answered = false;
         diagCtx.assisted = false;
         diagCtx.expr = 'happy';
@@ -3227,9 +3227,10 @@ END $$;`;
         render();
         speakDiagItem();
       } else {
-        finishDiagSession(diagCtx.sessionIdx);
+        finishDiagSession(answeredSessionIdx);
       }
-    }, 650);
+    }, 500);
+    return false;
   }
 
   function finishDiagSession(sIdx) {
@@ -3520,7 +3521,7 @@ END $$;`;
           <button class="btn btn-sky anim-pulse" onclick="window.Luli.playCurrentEnv()">🔊 ¡Escuchar sonido!</button>
         </div>
         <div class="options-grid">
-          ${a.opts.map(o => `<button class="choice-card" onclick="window.Luli.submitChoice('${o.id}', this)">
+          ${a.opts.map(o => `<button class="choice-card" onclick="window.Luli.submitChoice('${o.id}', this); return false;">
             <div class="pic">${o.icon}</div><div class="sub">${esc(o.label)}</div>
           </button>`).join('')}
         </div>`;
@@ -3533,7 +3534,7 @@ END $$;`;
           <p class="muted mt-1 mb-0" style="font-size:0.82rem;">${esc(PHONEMES[a.targetLetter]?.cue || '')}</p>
         </div>
         <div class="options-grid cols-3">
-          ${a.opts.map(o => `<button class="choice-card ${a.hintIdx===1 && o.w===a.answer ? 'hint-glow':''}" onclick="window.Luli.submitChoice('${esc(o.w)}', this)">
+          ${a.opts.map(o => `<button class="choice-card ${a.hintIdx===1 && o.w===a.answer ? 'hint-glow':''}" onclick="window.Luli.submitChoice('${esc(o.w)}', this); return false;">
             <div class="pic">${o.icon}</div><div class="sub">${esc(o.w)}</div>
           </button>`).join('')}
         </div>`;
@@ -3544,7 +3545,7 @@ END $$;`;
           <div class="big-word" style="font-size:1.9rem;">${esc(a.refWord.w)}</div>
         </div>
         <div class="options-grid cols-3">
-          ${a.opts.map(o => `<button class="choice-card ${a.hintIdx===1 && o.w===a.answer ? 'hint-glow':''}" onclick="window.Luli.submitChoice('${esc(o.w)}', this)">
+          ${a.opts.map(o => `<button class="choice-card ${a.hintIdx===1 && o.w===a.answer ? 'hint-glow':''}" onclick="window.Luli.submitChoice('${esc(o.w)}', this); return false;">
             <div class="pic">${o.icon}</div><div class="sub">${esc(o.w)}</div>
           </button>`).join('')}
         </div>`;
@@ -3571,8 +3572,8 @@ END $$;`;
           <button class="btn btn-butter btn-sm mt-1" onclick="window.Luli.speakPhonemeNow('${a.item.ph}')">🔊 Escuchar /${a.item.ph}/</button>
         </div>
         <div class="options-grid">
-          <button class="choice-card" onclick="window.Luli.submitChoice('inicio', this)"><div class="pic">👈</div><div>Al inicio</div></button>
-          <button class="choice-card" onclick="window.Luli.submitChoice('final', this)"><div class="pic">👉</div><div>Al final</div></button>
+          <button class="choice-card" onclick="window.Luli.submitChoice('inicio', this); return false;"><div class="pic">👈</div><div>Al inicio</div></button>
+          <button class="choice-card" onclick="window.Luli.submitChoice('final', this); return false;"><div class="pic">👉</div><div>Al final</div></button>
         </div>`;
     } else if (a.type === 'letter_sound_match') {
       body = `
@@ -3584,7 +3585,7 @@ END $$;`;
           ${a.opts.map(ch => {
             const p = PHONEMES[ch];
             const disp = a.showLower ? p.lower : p.upper;
-            return `<button class="choice-card read-font ${a.hintIdx===1 && ch===a.answer ? 'hint-glow':''}" style="font-size:3.1rem;color:${p.type==='vowel'?'#C24943':'#336694'};" onclick="window.Luli.submitChoice('${ch}', this)">
+            return `<button class="choice-card read-font ${a.hintIdx===1 && ch===a.answer ? 'hint-glow':''}" style="font-size:3.1rem;color:${p.type==='vowel'?'#C24943':'#336694'};" onclick="window.Luli.submitChoice('${ch}', this); return false;">
               ${disp}<span class="sub">${p.upper} ${p.lower}</span>
             </button>`;
           }).join('')}
@@ -3611,7 +3612,7 @@ END $$;`;
           <div class="muted">${esc(a.pair.hint)}</div>
         </div>
         <div class="options-grid">
-          ${a.opts.map(ch => `<button class="choice-card read-font" style="font-size:3.2rem;" onclick="window.Luli.submitChoice('${ch}', this)">${ch}</button>`).join('')}
+          ${a.opts.map(ch => `<button class="choice-card read-font" style="font-size:3.2rem;" onclick="window.Luli.submitChoice('${ch}', this); return false;">${ch}</button>`).join('')}
         </div>`;
     } else if (a.type === 'sound_sorting') {
       const cur = a.queue[a.idx];
@@ -3642,7 +3643,7 @@ END $$;`;
           <button class="btn btn-sky btn-sm mt-2" onclick="window.Luli.triggerBlendAnim()">🤗 ¡Juntar sonidos!</button>
         </div>
         <div class="options-grid cols-3">
-          ${a.opts.map(s => `<button class="choice-card read-font" style="font-size:2rem;" onclick="window.Luli.submitChoice('${s}', this)">${s.toUpperCase()}</button>`).join('')}
+          ${a.opts.map(s => `<button class="choice-card read-font" style="font-size:2rem;" onclick="window.Luli.submitChoice('${s}', this); return false;">${s.toUpperCase()}</button>`).join('')}
         </div>`;
     } else if (a.type === 'syllable_listen') {
       body = `
@@ -3650,7 +3651,7 @@ END $$;`;
           <button class="btn btn-sky anim-pulse" onclick="window.Luli.speakCurrentActivity()">🔊 Escuchar sílaba</button>
         </div>
         <div class="options-grid">
-          ${a.opts.map(s => `<button class="choice-card read-font ${a.hintIdx===1 && s===a.answer ? 'hint-glow':''}" style="font-size:2.35rem;" onclick="window.Luli.submitChoice('${s}', this)">${s.toUpperCase()}</button>`).join('')}
+          ${a.opts.map(s => `<button class="choice-card read-font ${a.hintIdx===1 && s===a.answer ? 'hint-glow':''}" style="font-size:2.35rem;" onclick="window.Luli.submitChoice('${s}', this); return false;">${s.toUpperCase()}</button>`).join('')}
         </div>`;
     } else if (a.type === 'syllable_build') {
       const rest = a.wordObj.syl.slice(1).join('').toUpperCase();
@@ -3660,7 +3661,7 @@ END $$;`;
           <div class="big-word" style="letter-spacing:0.08em;"><span style="color:var(--coral);border-bottom:4px dashed var(--coral);padding:0 10px;">__</span> ${esc(rest)}</div>
         </div>
         <div class="options-grid cols-3">
-          ${a.opts.map(s => `<button class="choice-card read-font" style="font-size:1.95rem;" onclick="window.Luli.submitChoice('${s}', this)">${s.toUpperCase()}</button>`).join('')}
+          ${a.opts.map(s => `<button class="choice-card read-font" style="font-size:1.95rem;" onclick="window.Luli.submitChoice('${s}', this); return false;">${s.toUpperCase()}</button>`).join('')}
         </div>`;
     } else if (a.type === 'movable_alphabet') {
       const isVowel = ch => 'aeiou'.includes(ch);
@@ -3685,7 +3686,7 @@ END $$;`;
           <div class="big-word" style="font-size:2.7rem;color:var(--plum);">${esc(a.target.w)}</div>
         </div>
         <div class="options-grid cols-3">
-          ${a.opts.map(o => `<button class="choice-card" onclick="window.Luli.submitChoice('${esc(o.w)}', this)">
+          ${a.opts.map(o => `<button class="choice-card" onclick="window.Luli.submitChoice('${esc(o.w)}', this); return false;">
             <div class="pic">${o.icon}</div>
           </button>`).join('')}
         </div>`;
@@ -3697,7 +3698,7 @@ END $$;`;
           <button class="btn btn-sky btn-sm mt-1" onclick="window.Luli.speakCurrentActivity()">🔊 Escuchar palabra</button>
         </div>
         <div class="options-grid cols-3">
-          ${a.opts.map(o => `<button class="choice-card read-font" style="font-size:1.75rem;" onclick="window.Luli.submitChoice('${o.w}', this)">${o.w}</button>`).join('')}
+          ${a.opts.map(o => `<button class="choice-card read-font" style="font-size:1.75rem;" onclick="window.Luli.submitChoice('${o.w}', this); return false;">${o.w}</button>`).join('')}
         </div>`;
     } else if (a.type === 'word_syllables') {
       body = `
@@ -3706,7 +3707,7 @@ END $$;`;
           <div class="big-word">${esc(a.target.w)}</div>
         </div>
         <div class="options-grid cols-1">
-          ${a.opts.map(o => `<button class="choice-card read-font" style="min-height:66px;font-size:1.55rem;" onclick="window.Luli.submitChoice('${esc(o)}', this)">${esc(o)}</button>`).join('')}
+          ${a.opts.map(o => `<button class="choice-card read-font" style="min-height:66px;font-size:1.55rem;" onclick="window.Luli.submitChoice('${esc(o)}', this); return false;">${esc(o)}</button>`).join('')}
         </div>`;
     } else if (a.type === 'sentence_image') {
       body = `
@@ -3714,7 +3715,7 @@ END $$;`;
           <div class="read-font" style="font-size:1.55rem;font-weight:700;">${esc(a.s.text)}</div>
         </div>
         <div class="options-grid cols-1">
-          ${a.opts.map(o => `<button class="choice-card" style="min-height:78px;flex-direction:row;justify-content:flex-start;padding:12px 16px;gap:14px;" onclick="window.Luli.submitChoice('${o.ok ? 'ok' : 'no'}', this)">
+          ${a.opts.map(o => `<button class="choice-card" style="min-height:78px;flex-direction:row;justify-content:flex-start;padding:12px 16px;gap:14px;" onclick="window.Luli.submitChoice('${o.ok ? 'ok' : 'no'}', this); return false;">
             <span style="font-size:2.4rem;">${o.icon}</span><span class="sub" style="font-size:1rem;color:var(--ink);">${esc(o.caption)}</span>
           </button>`).join('')}
         </div>`;
@@ -3737,7 +3738,7 @@ END $$;`;
           <div style="font-weight:600;color:var(--coral-dark);">${esc(a.s.q)}</div>
         </div>
         <div class="options-grid cols-1">
-          ${a.opts.map(o => `<button class="choice-card" style="min-height:64px;font-size:1.2rem;" onclick="window.Luli.submitChoice('${esc(o)}', this)">${esc(o)}</button>`).join('')}
+          ${a.opts.map(o => `<button class="choice-card" style="min-height:64px;font-size:1.2rem;" onclick="window.Luli.submitChoice('${esc(o)}', this); return false;">${esc(o)}</button>`).join('')}
         </div>`;
     } else if (a.type === 'voice_read') {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -3890,25 +3891,28 @@ END $$;`;
   }
 
   function submitChoice(val, btnEl) {
-    if (!activityCtx || activityCtx.answered) return;
-    const correct = String(val) === String(activityCtx.answer);
+    if (!activityCtx || activityCtx.answered) return false;
+    const answeredActivity = activityCtx;
+    const normalize = v => String(v == null ? '' : v).trim().toLocaleLowerCase('es');
+    const correct = normalize(val) === normalize(answeredActivity.answer);
     if (correct) {
-      activityCtx.answered = true;
+      answeredActivity.answered = true;
       if (btnEl) btnEl.classList.add('correct');
       playSFX('ok');
-      activityCtx.expr = 'celebrate';
-      activityCtx.feedback = sampleOne(['¡Excelente trabajo!', '¡Lo lograste, qué alegría!', '¡Súper! Luli está muy feliz.', '¡Muy bien pensado!']);
-      recordSkillAttempt(activityCtx.skillId, activityCtx.type, true, !activityCtx.assisted);
+      answeredActivity.expr = 'celebrate';
+      answeredActivity.feedback = sampleOne(['¡Excelente trabajo!', '¡Lo lograste, qué alegría!', '¡Súper! Luli está muy feliz.', '¡Muy bien pensado!']);
+      recordSkillAttempt(answeredActivity.skillId, answeredActivity.type, true, !answeredActivity.assisted);
       render();
-      const answeredActivity = activityCtx;
-      setTimeout(() => {
-        if (activityCtx !== answeredActivity || !activityCtx.answered) return;
+      // El avance se ejecuta aunque el DOM de la respuesta haya sido reemplazado por render().
+      window.setTimeout(() => {
+        if (activityCtx !== answeredActivity || !answeredActivity.answered) return;
         advanceRoundOrFinish();
-      }, 650);
+      }, 500);
     } else {
       if (btnEl) btnEl.classList.add('gentle-try');
       handleWrongAttempt('choice_' + val);
     }
+    return false;
   }
 
   function handleWrongAttempt(errType) {
